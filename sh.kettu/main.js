@@ -227,14 +227,7 @@ async function updateNotes(key, m) {
     const index = notes.findIndex((x) => x.uid === m.uid)
     if (index < 0) throw Error('missing')
     const thread = notes[index]
-    if (m.op === 'repin') {
-      const n = m.note
-      if (!n || typeof n.quote !== 'string' || !n.quote.trim() || n.quote.length > 1800)
-        throw Error('invalid')
-      thread.quote = n.quote
-      thread.before = String(n.before || '').slice(-28)
-      thread.after = String(n.after || '').slice(0, 28)
-    } else if (m.op === 'reply') {
+    if (m.op === 'reply') {
       if (typeof m.text !== 'string' || !m.text.trim() || m.text.length > 2000)
         throw Error('invalid')
       if (!thread.replies) thread.replies = []
@@ -252,7 +245,7 @@ async function updateNotes(key, m) {
         })
       }
     } else if (m.op === 'remove') {
-      if (m.replyId) {
+      if (m.replyId !== undefined) {
         const i = thread.replies?.findIndex((r) => r.uid === m.replyId) ?? -1
         if (i < 0) throw Error('missing')
         thread.replies?.splice(i, 1)
@@ -318,7 +311,7 @@ async function act(req, m, at) {
     })
     return {}
   }
-  if (['note', 'reply', 'repin', 'resolve', 'remove', 'stage'].includes(m.op)) {
+  if (['note', 'reply', 'resolve', 'remove', 'stage'].includes(m.op)) {
     const notes = m.op === 'stage' ? await notesFor(key) : await updateNotes(key, m)
     if (dest)
       await kettu.call('storage.set', 'insert:' + (await keyOf(dest)), {
@@ -328,7 +321,6 @@ async function act(req, m, at) {
       })
     return { notes }
   }
-  if (m.op === 'export') return { text: formatted(at.path, await notesFor(key), req.locale) }
   if (m.op === 'readCopy' || m.op === 'forgetCopy') {
     if (!m.copyId || !/^\d{13}-[a-f0-9]{24}$/.test(m.copyId)) throw Error('invalid')
     const copyKey = 'copy:' + key + ':' + m.copyId
@@ -357,7 +349,6 @@ async function act(req, m, at) {
       canInsert: !!dest,
       top: pos?.top || 0,
       position: pos,
-      path: at.path,
     }
   }
   // A delayed acknowledgement must not make a tab race against itself. An editor opened

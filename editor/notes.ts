@@ -1,12 +1,11 @@
 import type { EditorView } from '@milkdown/kit/prose/view'
-import type { Anchor, Note, NoteAction, Requests } from './protocol.js'
+import type { Anchor, Note, NoteAction, Reply, Requests } from './protocol.js'
 type Thread = Note | (Anchor & { uid?: never; done?: never; replies?: never })
 import { $, ask, button, failure, t, toast } from './ui.js'
 import { refreshOutline, outlineChanged } from './outline.js'
 import { bindSelection, hideSelection } from './selection.js'
 import { showPins, positionThread } from './pins.js'
 
-let filename = ''
 let notes: Note[] = [],
   available = false,
   canInsert = false,
@@ -14,12 +13,12 @@ let notes: Note[] = [],
   resolved = false
 let current: Thread | null = null,
   editing: string | null = null,
-  moving: Note | null = null,
   busy = false,
   pinTimer: number
 const drafts = new Map<string, string>()
 const active = () => notes.filter((n) => !n.done)
-const pop = $('commentPop'),
+const deleteDialog = $('deleteNote'),
+  pop = $('commentPop'),
   field = $('body')
 const number = (n: Note) => notes.findIndex((item) => item.uid === n.uid) + 1
 const key = () =>
@@ -37,12 +36,10 @@ function action(symbol: string, label: string, run: () => void) {
   return el
 }
 
-export function loadNotes(items: Note[], writable: boolean, insert: boolean, path: string) {
-  filename = path
+export function loadNotes(items: Note[], writable: boolean, insert: boolean) {
   notes = items
   available = writable
   canInsert = insert
-  moving = null
   resolved = false
   drafts.clear()
   hideSelection()
@@ -51,7 +48,7 @@ export function loadNotes(items: Note[], writable: boolean, insert: boolean, pat
 }
 function repaint() {
   clearTimeout(pinTimer)
-  showPins(notes, openThread, repin)
+  showPins(notes, openThread)
 }
 function stash() {
   if (!current) return
@@ -76,11 +73,6 @@ export function closePanel() {
   hideSelection()
   if (current) {
     closeThread()
-    return
-  }
-  if (moving) {
-    moving = null
-    toast(t('已取消重新定位', 'Reattachment canceled'))
     return
   }
   closeDrawer()
@@ -108,12 +100,6 @@ export function drawer(kind: 'notes' | 'toc', force = false) {
 function startComment(anchor: Anchor) {
   if (!anchor || busy) return
   window.getSelection()?.removeAllRanges()
-  if (moving) {
-    const old = moving
-    moving = null
-    repin(old, anchor)
-    return
-  }
   const existing = active().find((n) =>
     (['quote', 'before', 'after'] as const).every((k) => n[k] === anchor[k]),
   )
@@ -175,27 +161,11 @@ function openThread(note: Thread, edit: string | null = null, focus = true) {
             minute: '2-digit',
           })
         : ''
-      const remove = action(
-        '×',
-        item === note ? t('删除整个讨论', 'Delete thread') : t('删除回复', 'Delete reply'),
-        () => {
-          if (!remove.dataset.ok) {
-            remove.dataset.ok = '1'
-            remove.textContent = t('确认删除', 'Confirm')
-            return
-          }
-          change(
-            'remove',
-            { uid: note.uid, replyId: item === note ? undefined : item.uid },
-            note.uid,
-          )
-        },
-      )
       header.append(
         title,
         span('stamp', stamp + (item.edited ? t(' · 已编辑', ' · Edited') : '')),
         action('✎', t('编辑', 'Edit'), () => openThread(note, item.uid)),
-        remove,
+        deleteButton(note, item === note ? undefined : item),
       )
       const body = document.createElement('p')
       body.textContent = item.body
@@ -234,6 +204,43 @@ function sizeField() {
 function toggle(note: Note) {
   change('resolve', { uid: note.uid, done: !note.done })
 }
+function deleteButton(note: Note, reply?: Reply) {
+  const remove = button(
+    t('删除', 'Delete'),
+    () => {
+      if (busy || deleteDialog.open) return
+      $('deleteTitle').textContent = reply
+        ? t('删除这条回复？', 'Delete this reply?')
+        : t('删除这条评论？', 'Delete this comment?')
+      $('deletePreview').textContent = (reply ?? note).body
+      $('deleteHint').textContent = reply
+        ? t('仅删除这条回复，无法恢复。', 'Only this reply will be permanently deleted.')
+        : note.replies?.length
+          ? t(
+              '评论和所有回复都将永久删除。',
+              'This will permanently delete the comment and all replies.',
+            )
+          : t('删除后无法恢复。', 'This cannot be undone.')
+      deleteDialog.returnValue = ''
+      deleteDialog.addEventListener(
+        'close',
+        () => {
+          $('deletePreview').textContent = ''
+          if (deleteDialog.returnValue !== 'delete') return
+          if (reply) change('remove', { uid: note.uid, replyId: reply.uid }, note.uid)
+          else change('remove', { uid: note.uid })
+        },
+        { once: true },
+      )
+      deleteDialog.showModal()
+    },
+    'deleteAction',
+  )
+  remove.setAttribute('aria-haspopup', 'dialog')
+  remove.title = reply ? t('删除回复', 'Delete reply') : t('删除整个讨论', 'Delete thread')
+  remove.setAttribute('aria-label', remove.title)
+  return remove
+}
 async function change<K extends NoteAction>(op: K, fields: Requests[K][0], openId?: string) {
   if (busy) return
   busy = true
@@ -245,6 +252,15 @@ async function change<K extends NoteAction>(op: K, fields: Requests[K][0], openI
     notes = result.notes
     if ((op === 'note' || op === 'reply') && current) drafts.delete(key())
     else stash()
+    if (op === 'remove' && 'uid' in fields) {
+      if ('replyId' in fields && fields.replyId) {
+        drafts.delete(fields.uid + '-' + fields.replyId)
+        toast(t('回复已删除', 'Reply deleted'))
+      } else {
+        for (const id of drafts.keys()) if (id.startsWith(fields.uid + '-')) drafts.delete(id)
+        toast(t('评论已删除', 'Comment deleted'))
+      }
+    }
     busy = false
     closeThread(false)
     refresh()
@@ -265,24 +281,10 @@ async function change<K extends NoteAction>(op: K, fields: Requests[K][0], openI
     sizeField()
   }
 }
-function repin(note: Note, anchor: Anchor) {
-  change('repin', { uid: note.uid, note: anchor }, note.uid)
-}
 function renderNotes() {
   const count = active().length
   $('count').textContent = String(count)
   $('count').hidden = !count
-  $('handoff').hidden = !count || resolved
-  $('exportText').hidden = true
-  $('instructions').textContent =
-    filename +
-    ' · ' +
-    (canInsert
-      ? t(
-          '在输入框点「＋ → 插入轻阅评论」。已开启快捷按钮时，直接点评论图标。',
-          'Choose + → Insert Light Read comments in the composer, or click the comment icon if enabled.',
-        )
-      : t('可选中评论文本，复制到会话。', 'Copy the comments to your conversation.'))
   $('openTab').textContent = t('未解决', 'Open') + ' ' + count
   $('doneTab').textContent = t('已解决', 'Resolved') + ' ' + (notes.length - count)
   $('openTab').setAttribute('aria-pressed', String(!resolved))
@@ -299,17 +301,12 @@ function renderNotes() {
     foot.className = 'threadFoot'
     if (n.replies?.length) foot.append(span('replies', n.replies.length + t(' 条回复', ' replies')))
     foot.append(
-      button(t('重新定位', 'Reattach'), () => {
-        moving = n
-        closeDrawer()
-        toast(
-          t(
-            '选取新原文后点「评论」即可移动，Esc 取消。',
-            'Select new text and choose Comment. Esc cancels.',
-          ),
-        )
-      }),
-      button(n.done ? t('重新打开', 'Reopen') : t('解决', 'Resolve'), () => toggle(n)),
+      deleteButton(n),
+      button(
+        n.done ? t('重新打开', 'Reopen') : t('解决', 'Resolve'),
+        () => toggle(n),
+        'resolveAction',
+      ),
     )
     row.append(foot)
     list.append(row)
@@ -339,6 +336,7 @@ export function bindNotes(getView: () => EditorView | undefined, canAnnotate: ()
   document.addEventListener('pointerdown', (e) => {
     if (
       current &&
+      !deleteDialog.open &&
       e.target instanceof Element &&
       !pop.contains(e.target) &&
       !e.target.closest('.pin')
@@ -380,14 +378,6 @@ export function bindNotes(getView: () => EditorView | undefined, canAnnotate: ()
     else
       change('reply', { uid: current.uid, replyId: editing || undefined, text: body }, current.uid)
   }
-  $('selectText').onclick = async () => {
-    try {
-      const data = await ask('export')
-      $('exportText').value = data.text
-      $('exportText').hidden = false
-      $('exportText').select()
-    } catch (e) {
-      toast(failure(e))
-    }
-  }
+  $('cancelDelete').onclick = () => deleteDialog.close()
+  $('confirmDelete').onclick = () => deleteDialog.close('delete')
 }

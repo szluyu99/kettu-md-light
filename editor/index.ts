@@ -309,7 +309,7 @@ async function openFile() {
     file = data
     writer = new Writer(file)
     listCopies()
-    loadNotes(data.notes || [], data.writable, data.canInsert, data.path || '')
+    loadNotes(data.notes || [], data.writable, data.canInsert)
     await render(data.text)
     $('loading').hidden = true
     if (file.rev && file.writable) {
@@ -355,6 +355,7 @@ function canRefresh() {
     !editor.composing() &&
     $('popup').hidden &&
     $('commentPop').hidden &&
+    !$('deleteNote').open &&
     !$('recovery').open &&
     !$('linked').open &&
     editor.view.state.selection.empty
@@ -378,7 +379,7 @@ async function checkDisk() {
     file = next
     writer = new Writer(next)
     listCopies()
-    loadNotes(next.notes, next.writable, next.canInsert, next.path)
+    loadNotes(next.notes, next.writable, next.canInsert)
     refresh()
     startReading(editor, file, hint, previous)
   } catch {
@@ -396,7 +397,7 @@ bindNotes(
   () => !!editor && !!file?.writable && !saving,
 )
 document.addEventListener('keydown', (e) => {
-  if (e.isComposing || composing || $('recovery').open) return
+  if (e.isComposing || composing || $('recovery').open || $('deleteNote').open) return
   if (e.target instanceof Element && e.target.closest('textarea,input,select')) return
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
     e.preventDefault()

@@ -3,9 +3,9 @@ import { RequestError, type Requests } from './protocol.js'
 type ElementIds = {
   recovery: HTMLDialogElement
   linked: HTMLDialogElement
+  deleteNote: HTMLDialogElement
   body: HTMLTextAreaElement
   draftText: HTMLTextAreaElement
-  exportText: HTMLTextAreaElement
   address: HTMLInputElement
   linkForm: HTMLFormElement
   copySelect: HTMLSelectElement
@@ -33,7 +33,7 @@ const names: Record<string, string> = {
   removeLink: t('移除', 'Remove'),
   cancel: t('取消', 'Cancel'),
   add: t('保存评论', 'Save note'),
-  copy: t('选中评论文本', 'Select notes'),
+  confirmDelete: t('确认删除', 'Confirm deletion'),
   recoverTitle: t('保留的草稿', 'Saved draft'),
   recoverHelp: t(
     '原文件已变化。可以复制下面的草稿，回到最新正文后再合并。',
@@ -59,7 +59,6 @@ for (const [id, name] of Object.entries({
   body: t('评论内容', 'Note text'),
   draftText: names.recoverTitle,
   copySelect: names.copySelect,
-  exportText: names.copy,
 })) {
   $(id).title = name
   $(id).setAttribute('aria-label', name)

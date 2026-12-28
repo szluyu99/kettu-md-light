@@ -25,7 +25,6 @@ export interface OpenFile {
   text: string
   writable: boolean
   version: string
-  path: string
   writer: string
   rev: string | null
   notes: Note[]
@@ -55,14 +54,12 @@ export interface Requests {
   readCopy: [{ copyId: string }, Draft]
   forgetCopy: [{ copyId: string; rev: string }, { copies: string[] }]
   stage: [undefined, NoteResult]
-  export: [undefined, { text: string }]
   note: [{ note: Anchor & { uid?: string; body: string } }, NoteResult]
   reply: [{ uid: string; replyId?: string; text: string }, NoteResult]
-  repin: [{ uid: string; note: Anchor }, NoteResult]
   resolve: [{ uid: string; done: boolean }, NoteResult]
   remove: [{ uid: string; replyId?: string }, NoteResult]
 }
-export type NoteAction = 'note' | 'reply' | 'repin' | 'resolve' | 'remove'
+export type NoteAction = 'note' | 'reply' | 'resolve' | 'remove'
 export class RequestError extends Error {
   constructor(
     message: string,

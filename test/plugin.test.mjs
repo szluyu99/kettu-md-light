@@ -152,7 +152,7 @@ test('notes stay outside Markdown and are only inserted into the matching compos
   await send('resolve', { uid: one.uid, done: true })
   assert.ok(!(await insert()).insert.includes(note.body))
   await send('note', { note: { ...second, body: '改为八点半' } })
-  assert.match((await send('export')).text, /改为八点半/)
+  assert.match((await insert()).insert, /改为八点半/)
   await send('remove', { uid: second.uid })
   assert.ok(!(await insert()).insert)
   assert.equal(p.files.text(at), initial)
@@ -308,7 +308,7 @@ test('old preview requests cannot stage content or change a future message', asy
   assert.equal(p.pendingTimers(), 0)
   assert.equal(p.files.text(at), initial)
 })
-test('legacy comment threads retain replies, edits and a moved anchor outside the file', async () => {
+test('legacy comment threads retain replies and edits without changing the passage', async () => {
   const { p, at, send, insert } = setup()
   const { uid } = (await send('note', { note })).notes[0]
   const oldKey = [...p.storage.keys()].find((x) => x.startsWith('notes:'))
@@ -319,9 +319,8 @@ test('legacy comment threads retain replies, edits and a moved anchor outside th
   assert.equal(one.replies[0].body, '先不改时间')
   const replyId = one.replies[0].uid
   await send('reply', { uid, replyId, text: '改成九点' })
-  await send('repin', { uid, note: { quote: '八点', before: '早上', after: '，' } })
   const latest = (await send('open')).notes[0]
-  assert.equal(latest.quote, '八点')
+  assert.equal(latest.quote, note.quote)
   assert.equal(latest.replies[0].body, '改成九点')
   assert.match((await insert()).insert, /改成九点/)
   await send('resolve', { uid, done: true })
@@ -331,6 +330,32 @@ test('legacy comment threads retain replies, edits and a moved anchor outside th
   assert.ok((await send('reply', { uid, text: ' ' })).error)
   await send('remove', { uid, replyId })
   assert.equal((await send('open')).notes[0].replies.length, 0)
+  assert.equal(p.files.text(at), initial)
+})
+
+test('resolving preserves replies, deleting a thread only removes that thread', async () => {
+  const { p, at, send, shortcut } = setup()
+  const { uid } = (await send('note', { note })).notes[0]
+  await send('reply', { uid, text: '先核对队名' })
+  const other = (await send('note', { note: { ...note, quote: '八点', body: '核对出发时间' } }))
+    .notes[1]
+  await send('resolve', { uid, done: true })
+  const resolved = (await send('open')).notes[0]
+  assert.equal(resolved.done, true)
+  assert.equal(resolved.replies[0].body, '先核对队名')
+  assert.doesNotMatch((await shortcut()).insert, /先核对队名/)
+  await send('resolve', { uid, done: false })
+  assert.match((await shortcut()).insert, /先核对队名/)
+  for (const replyId of ['', 'missing']) assert.ok((await send('remove', { uid, replyId })).error)
+  assert.equal((await send('open')).notes[0].replies.length, 1)
+  await send('remove', { uid })
+  assert.deepEqual((await send('open')).notes, [other])
+  assert.doesNotMatch((await shortcut()).insert, /先核对队名|骑行队/)
+  assert.ok((await send('resolve', { uid, done: false })).error)
+  await send('resolve', { uid: other.uid, done: true })
+  await send('remove', { uid: other.uid })
+  assert.equal((await send('open')).notes.length, 0)
+  assert.equal((await shortcut()).insert, undefined)
   assert.equal(p.files.text(at), initial)
 })
 

@@ -50,12 +50,18 @@
     <div id="notebook">
       <div class="filters"><button id="openTab"></button><button id="doneTab"></button></div>
       <div id="entries"></div>
-      <div id="handoff" hidden><p id="instructions"></p><button id="selectText" data-i="copy"></button>
-        <textarea id="exportText" rows="6" readonly hidden></textarea>
-      </div>
     </div>
   </aside>
 </div>
+<dialog id="deleteNote" aria-labelledby="deleteTitle" aria-describedby="deletePreview deleteHint">
+  <h3 id="deleteTitle"></h3>
+  <p id="deletePreview"></p>
+  <p id="deleteHint"></p>
+  <div class="row">
+    <button id="cancelDelete" type="button" data-i="cancel" autofocus></button>
+    <button id="confirmDelete" type="button" data-i="confirmDelete"></button>
+  </div>
+</dialog>
 <dialog id="linked" aria-labelledby="linkedPath">
   <header><strong id="linkedPath"></strong><button id="linkedClose"><svg><use href="#closeIcon"/></svg></button></header>
   <article id="linkedArticle"></article>

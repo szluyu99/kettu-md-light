@@ -157,7 +157,7 @@
     removeLink: t("移除", "Remove"),
     cancel: t("取消", "Cancel"),
     add: t("保存评论", "Save note"),
-    copy: t("选中评论文本", "Select notes"),
+    confirmDelete: t("确认删除", "Confirm deletion"),
     recoverTitle: t("保留的草稿", "Saved draft"),
     recoverHelp: t(
       "原文件已变化。可以复制下面的草稿，回到最新正文后再合并。",
@@ -182,8 +182,7 @@
     comments: t("查看评论", "See comments"),
     body: t("评论内容", "Note text"),
     draftText: names.recoverTitle,
-    copySelect: names.copySelect,
-    exportText: names.copy
+    copySelect: names.copySelect
   })) {
     $(id3).title = name;
     $(id3).setAttribute("aria-label", name);
@@ -22605,9 +22604,9 @@
     view.dragging = new Dragging(slice2, dragMoves(view, event), node2);
   };
   handlers.dragend = (view) => {
-    let dragging2 = view.dragging;
+    let dragging = view.dragging;
     window.setTimeout(() => {
-      if (view.dragging == dragging2)
+      if (view.dragging == dragging)
         view.dragging = null;
     }, 50);
   };
@@ -22619,14 +22618,14 @@
       view.dragging = null;
     }
   };
-  function handleDrop(view, event, dragging2) {
+  function handleDrop(view, event, dragging) {
     if (!event.dataTransfer)
       return;
     let eventPos = view.posAtCoords(eventCoords(event));
     if (!eventPos)
       return;
     let $mouse = view.state.doc.resolve(eventPos.pos);
-    let slice2 = dragging2 && dragging2.slice;
+    let slice2 = dragging && dragging.slice;
     if (slice2) {
       view.someProp("transformPasted", (f) => {
         slice2 = f(slice2, view, false);
@@ -22634,7 +22633,7 @@
     } else {
       slice2 = parseFromClipboard(view, getText(event.dataTransfer), brokenClipboardAPI ? null : event.dataTransfer.getData("text/html"), false, $mouse);
     }
-    let move = !!(dragging2 && dragMoves(view, event));
+    let move = !!(dragging && dragMoves(view, event));
     if (view.someProp("handleDrop", (f) => f(view, event, slice2 || Slice2.empty, move))) {
       event.preventDefault();
       return;
@@ -22647,7 +22646,7 @@
       insertPos = $mouse.pos;
     let tr = view.state.tr;
     if (move) {
-      let { node: node2 } = dragging2;
+      let { node: node2 } = dragging;
       if (node2)
         node2.replace(tr);
       else
@@ -24141,8 +24140,8 @@
         }
       }
     }
-    updateDraggedNode(dragging2, prev) {
-      let sel = dragging2.node, found2 = -1;
+    updateDraggedNode(dragging, prev) {
+      let sel = dragging.node, found2 = -1;
       if (sel.from < this.state.doc.content.size && this.state.doc.nodeAt(sel.from) == sel.node) {
         found2 = sel.from;
       } else {
@@ -24151,7 +24150,7 @@
         if (moved == sel.node)
           found2 = movedPos;
       }
-      this.dragging = new Dragging(dragging2.slice, dragging2.move, found2 < 0 ? void 0 : NodeSelection.create(this.state.doc, found2));
+      this.dragging = new Dragging(dragging.slice, dragging.move, found2 < 0 ? void 0 : NodeSelection.create(this.state.doc, found2));
     }
     someProp(propName, f) {
       let prop = this._props && this._props[propName], value;
@@ -46317,10 +46316,10 @@ Component that was made reactive: `,
     return open;
   }
   function removedRange(view) {
-    const dragging2 = view.dragging;
-    if (!dragging2) return view.state.selection;
-    if (!dragging2.move) return null;
-    return dragging2.node ?? view.state.selection;
+    const dragging = view.dragging;
+    if (!dragging) return view.state.selection;
+    if (!dragging.move) return null;
+    return dragging.node ?? view.state.selection;
   }
   function mapFragment2(fragment, fn, filled) {
     const nodes = [];
@@ -50630,24 +50629,24 @@ Component that was made reactive: `,
       cancelAnimationFrame(frame2);
       frame2 = requestAnimationFrame(() => capture(getView(), canComment()));
     };
-    let dragging2 = false;
+    let dragging = false;
     document.addEventListener("pointerdown", (e) => {
       if (!(e.target instanceof Node) || pop.contains(e.target)) return;
-      dragging2 = $("article").contains(e.target);
+      dragging = $("article").contains(e.target);
       hideSelection();
     });
     document.addEventListener("pointerup", () => {
-      if (dragging2) update();
-      dragging2 = false;
+      if (dragging) update();
+      dragging = false;
     });
     document.addEventListener("pointercancel", () => {
-      dragging2 = false;
+      dragging = false;
     });
     $("article").addEventListener("keyup", (e) => {
       if (!e.isComposing && (e.shiftKey || (e.metaKey || e.ctrlKey) && e.key === "a")) update();
     });
     document.addEventListener("selectionchange", () => {
-      if (dragging2 || !$("linkForm").hidden) return;
+      if (dragging || !$("linkForm").hidden) return;
       const sel = window.getSelection();
       if (sel?.isCollapsed) hideSelection();
       else if (sel && $("article").contains(sel.anchorNode)) update();
@@ -50732,7 +50731,6 @@ Component that was made reactive: `,
   var selected = null;
   var frame3;
   var timer3;
-  var dragging = null;
   function locator() {
     const article = root4();
     if (!article) return () => null;
@@ -50774,7 +50772,7 @@ Component that was made reactive: `,
   }
   function preview2(pin) {
     hidePeek();
-    if (dragging || !panel2.hidden) return;
+    if (!panel2.hidden) return;
     highlight2(pin.range);
     timer3 = setTimeout(() => {
       if (!pin.el.isConnected) return;
@@ -50794,79 +50792,17 @@ Component that was made reactive: `,
       peek3.style.top = Math.max(6, Math.min(innerHeight - peek3.offsetHeight - 8, r2.top - 5)) + "px";
     }, 210);
   }
-  function dropAnchor(el) {
-    const article = root4();
-    if (!el || !article?.contains(el)) return null;
-    const text6 = el.textContent ?? "", quote = text6.trim().slice(0, 1800);
-    if (!quote) return null;
-    const until = document.createRange();
-    until.selectNodeContents(article);
-    until.setEndBefore(el);
-    const start = until.toString().length + text6.indexOf(quote);
-    const full = article.textContent ?? "";
-    return {
-      quote,
-      before: full.slice(Math.max(0, start - 28), start),
-      after: full.slice(start + quote.length, start + quote.length + 28)
-    };
-  }
-  function bind2(pin, open, move) {
-    const { el, note } = pin;
+  function bindPreview(pin) {
+    const { el } = pin;
     el.onpointerenter = () => preview2(pin);
     el.onpointerleave = hidePeek;
     el.onfocus = () => {
       if (el.matches(":focus-visible")) preview2(pin);
     };
     el.onblur = hidePeek;
-    el.onpointerdown = (e) => {
-      if (e.button !== 0 || !e.isPrimary) return;
-      hidePeek();
-      el.setPointerCapture(e.pointerId);
-      dragging = { el, x: e.clientX, y: e.clientY, moved: false };
-    };
-    el.onpointermove = (e) => {
-      if (dragging?.el !== el) return;
-      const dx = e.clientX - dragging.x, dy = e.clientY - dragging.y;
-      if (!dragging.moved && Math.hypot(dx, dy) < 7) return;
-      dragging.moved = true;
-      el.style.transform = "translate(" + dx + "px," + dy + "px)";
-      el.classList.add("moving");
-      const block = blockOf(
-        document.elementsFromPoint(e.clientX, e.clientY).find((n) => root4()?.contains(n))
-      );
-      dragging.target = block;
-      if (block) {
-        const r2 = document.createRange();
-        r2.selectNodeContents(block);
-        highlight2(r2);
-      } else highlight2(null);
-    };
-    const finish = (e) => {
-      if (dragging?.el !== el) return;
-      const { moved, target } = dragging;
-      dragging = null;
-      el.classList.remove("moving");
-      el.style.transform = "";
-      if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
-      highlight2(selected?.range);
-      if (e.type !== "pointerup") return;
-      if (!moved) open(note);
-      else {
-        const anchor = dropAnchor(target);
-        if (anchor) move(note, anchor);
-        else toast(t("拖到一段正文可移动评论。", "Drop on a paragraph to move the comment."));
-      }
-    };
-    el.onpointerup = finish;
-    el.onpointercancel = finish;
-    el.onlostpointercapture = finish;
-    el.onclick = (e) => {
-      if (!e.detail) open(note);
-    };
   }
-  function showPins(notes2, open, move) {
+  function showPins(notes2, open) {
     hidePeek();
-    dragging = null;
     const locate3 = locator();
     const ranges = [];
     pins = [];
@@ -50875,14 +50811,13 @@ Component that was made reactive: `,
       const range = locate3(note);
       if (!range) return;
       const index2 = i2 + 1;
-      const el = button(String(index2), () => {
-      }, "pin");
+      const el = button(String(index2), () => open(note), "pin");
       el.setAttribute("aria-label", t("评论 ", "Comment ") + index2 + " · " + note.quote.slice(0, 40));
       el.setAttribute("aria-expanded", String(selected?.note.uid === note.uid));
       const pin = { el, note, index: index2, range };
       pins.push(pin);
       ranges.push(range);
-      bind2(pin, open, move);
+      bindPreview(pin);
     });
     layer.replaceChildren(...pins.map((p2) => p2.el));
     if (CSS.highlights) CSS.highlights.set("notes", new Highlight(...ranges));
@@ -50931,8 +50866,8 @@ Component that was made reactive: `,
     if (!selected.range)
       toast(
         t(
-          "原文已变化，可在评论列表中重新定位。",
-          "This text changed. Reattach it from the comments list."
+          "未找到对应原文，评论仍保留在列表里。",
+          "The passage could not be located. Your comment is still in the list."
         )
       );
   }
@@ -50951,7 +50886,6 @@ Component that was made reactive: `,
   );
 
   // notes.ts
-  var filename = "";
   var notes = [];
   var available = false;
   var canInsert = false;
@@ -50959,11 +50893,11 @@ Component that was made reactive: `,
   var resolved = false;
   var current = null;
   var editing = null;
-  var moving = null;
   var busy = false;
   var pinTimer;
   var drafts = /* @__PURE__ */ new Map();
   var active2 = () => notes.filter((n) => !n.done);
+  var deleteDialog = $("deleteNote");
   var pop2 = $("commentPop");
   var field = $("body");
   var number = (n) => notes.findIndex((item) => item.uid === n.uid) + 1;
@@ -50980,12 +50914,10 @@ Component that was made reactive: `,
     el.title = label;
     return el;
   }
-  function loadNotes(items2, writable, insert, path2) {
-    filename = path2;
+  function loadNotes(items2, writable, insert) {
     notes = items2;
     available = writable;
     canInsert = insert;
-    moving = null;
     resolved = false;
     drafts.clear();
     hideSelection();
@@ -50994,7 +50926,7 @@ Component that was made reactive: `,
   }
   function repaint() {
     clearTimeout(pinTimer);
-    showPins(notes, openThread, repin);
+    showPins(notes, openThread);
   }
   function stash() {
     if (!current) return;
@@ -51019,11 +50951,6 @@ Component that was made reactive: `,
     hideSelection();
     if (current) {
       closeThread();
-      return;
-    }
-    if (moving) {
-      moving = null;
-      toast(t("已取消重新定位", "Reattachment canceled"));
       return;
     }
     closeDrawer();
@@ -51051,12 +50978,6 @@ Component that was made reactive: `,
   function startComment(anchor) {
     if (!anchor || busy) return;
     window.getSelection()?.removeAllRanges();
-    if (moving) {
-      const old = moving;
-      moving = null;
-      repin(old, anchor);
-      return;
-    }
     const existing = active2().find(
       (n) => ["quote", "before", "after"].every((k) => n[k] === anchor[k])
     );
@@ -51116,27 +51037,11 @@ Component that was made reactive: `,
           hour: "2-digit",
           minute: "2-digit"
         }) : "";
-        const remove2 = action(
-          "×",
-          item === note ? t("删除整个讨论", "Delete thread") : t("删除回复", "Delete reply"),
-          () => {
-            if (!remove2.dataset.ok) {
-              remove2.dataset.ok = "1";
-              remove2.textContent = t("确认删除", "Confirm");
-              return;
-            }
-            change(
-              "remove",
-              { uid: note.uid, replyId: item === note ? void 0 : item.uid },
-              note.uid
-            );
-          }
-        );
         header.append(
           title,
           span("stamp", stamp + (item.edited ? t(" · 已编辑", " · Edited") : "")),
           action("✎", t("编辑", "Edit"), () => openThread(note, item.uid)),
-          remove2
+          deleteButton(note, item === note ? void 0 : item)
         );
         const body = document.createElement("p");
         body.textContent = item.body;
@@ -51166,6 +51071,37 @@ Component that was made reactive: `,
   function toggle(note) {
     change("resolve", { uid: note.uid, done: !note.done });
   }
+  function deleteButton(note, reply) {
+    const remove2 = button(
+      t("删除", "Delete"),
+      () => {
+        if (busy || deleteDialog.open) return;
+        $("deleteTitle").textContent = reply ? t("删除这条回复？", "Delete this reply?") : t("删除这条评论？", "Delete this comment?");
+        $("deletePreview").textContent = (reply ?? note).body;
+        $("deleteHint").textContent = reply ? t("仅删除这条回复，无法恢复。", "Only this reply will be permanently deleted.") : note.replies?.length ? t(
+          "评论和所有回复都将永久删除。",
+          "This will permanently delete the comment and all replies."
+        ) : t("删除后无法恢复。", "This cannot be undone.");
+        deleteDialog.returnValue = "";
+        deleteDialog.addEventListener(
+          "close",
+          () => {
+            $("deletePreview").textContent = "";
+            if (deleteDialog.returnValue !== "delete") return;
+            if (reply) change("remove", { uid: note.uid, replyId: reply.uid }, note.uid);
+            else change("remove", { uid: note.uid });
+          },
+          { once: true }
+        );
+        deleteDialog.showModal();
+      },
+      "deleteAction"
+    );
+    remove2.setAttribute("aria-haspopup", "dialog");
+    remove2.title = reply ? t("删除回复", "Delete reply") : t("删除整个讨论", "Delete thread");
+    remove2.setAttribute("aria-label", remove2.title);
+    return remove2;
+  }
   async function change(op, fields, openId) {
     if (busy) return;
     busy = true;
@@ -51177,6 +51113,15 @@ Component that was made reactive: `,
       notes = result.notes;
       if ((op === "note" || op === "reply") && current) drafts.delete(key5());
       else stash();
+      if (op === "remove" && "uid" in fields) {
+        if ("replyId" in fields && fields.replyId) {
+          drafts.delete(fields.uid + "-" + fields.replyId);
+          toast(t("回复已删除", "Reply deleted"));
+        } else {
+          for (const id3 of drafts.keys()) if (id3.startsWith(fields.uid + "-")) drafts.delete(id3);
+          toast(t("评论已删除", "Comment deleted"));
+        }
+      }
       busy = false;
       closeThread(false);
       refresh();
@@ -51194,19 +51139,10 @@ Component that was made reactive: `,
       sizeField();
     }
   }
-  function repin(note, anchor) {
-    change("repin", { uid: note.uid, note: anchor }, note.uid);
-  }
   function renderNotes() {
     const count = active2().length;
     $("count").textContent = String(count);
     $("count").hidden = !count;
-    $("handoff").hidden = !count || resolved;
-    $("exportText").hidden = true;
-    $("instructions").textContent = filename + " · " + (canInsert ? t(
-      "在输入框点「＋ → 插入轻阅评论」。已开启快捷按钮时，直接点评论图标。",
-      "Choose + → Insert Light Read comments in the composer, or click the comment icon if enabled."
-    ) : t("可选中评论文本，复制到会话。", "Copy the comments to your conversation."));
     $("openTab").textContent = t("未解决", "Open") + " " + count;
     $("doneTab").textContent = t("已解决", "Resolved") + " " + (notes.length - count);
     $("openTab").setAttribute("aria-pressed", String(!resolved));
@@ -51223,17 +51159,12 @@ Component that was made reactive: `,
       foot.className = "threadFoot";
       if (n.replies?.length) foot.append(span("replies", n.replies.length + t(" 条回复", " replies")));
       foot.append(
-        button(t("重新定位", "Reattach"), () => {
-          moving = n;
-          closeDrawer();
-          toast(
-            t(
-              "选取新原文后点「评论」即可移动，Esc 取消。",
-              "Select new text and choose Comment. Esc cancels."
-            )
-          );
-        }),
-        button(n.done ? t("重新打开", "Reopen") : t("解决", "Resolve"), () => toggle(n))
+        deleteButton(n),
+        button(
+          n.done ? t("重新打开", "Reopen") : t("解决", "Resolve"),
+          () => toggle(n),
+          "resolveAction"
+        )
       );
       row.append(foot);
       list4.append(row);
@@ -51259,7 +51190,7 @@ Component that was made reactive: `,
   function bindNotes(getView, canAnnotate) {
     bindSelection(getView, canAnnotate, startComment);
     document.addEventListener("pointerdown", (e) => {
-      if (current && e.target instanceof Element && !pop2.contains(e.target) && !e.target.closest(".pin"))
+      if (current && !deleteDialog.open && e.target instanceof Element && !pop2.contains(e.target) && !e.target.closest(".pin"))
         closeThread();
     });
     $("openTab").onclick = () => {
@@ -51297,16 +51228,8 @@ Component that was made reactive: `,
       else
         change("reply", { uid: current.uid, replyId: editing || void 0, text: body }, current.uid);
     };
-    $("selectText").onclick = async () => {
-      try {
-        const data = await ask("export");
-        $("exportText").value = data.text;
-        $("exportText").hidden = false;
-        $("exportText").select();
-      } catch (e) {
-        toast(failure(e));
-      }
-    };
+    $("cancelDelete").onclick = () => deleteDialog.close();
+    $("confirmDelete").onclick = () => deleteDialog.close("delete");
   }
 
   // index.ts
@@ -51597,7 +51520,7 @@ Component that was made reactive: `,
       file = data;
       writer = new Writer(file);
       listCopies();
-      loadNotes(data.notes || [], data.writable, data.canInsert, data.path || "");
+      loadNotes(data.notes || [], data.writable, data.canInsert);
       await render2(data.text);
       $("loading").hidden = true;
       if (file.rev && file.writable) {
@@ -51626,7 +51549,7 @@ Component that was made reactive: `,
   }
   var checking = false;
   function canRefresh() {
-    return !document.hidden && editable && editor && !dirty && !saving && !blocked && !file?.rev && !composing && !editor.composing() && $("popup").hidden && $("commentPop").hidden && !$("recovery").open && !$("linked").open && editor.view.state.selection.empty;
+    return !document.hidden && editable && editor && !dirty && !saving && !blocked && !file?.rev && !composing && !editor.composing() && $("popup").hidden && $("commentPop").hidden && !$("deleteNote").open && !$("recovery").open && !$("linked").open && editor.view.state.selection.empty;
   }
   async function checkDisk() {
     if (!editor || checking || !canRefresh()) return;
@@ -51643,7 +51566,7 @@ Component that was made reactive: `,
       file = next;
       writer = new Writer(next);
       listCopies();
-      loadNotes(next.notes, next.writable, next.canInsert, next.path);
+      loadNotes(next.notes, next.writable, next.canInsert);
       refresh();
       startReading(editor, file, hint, previous3);
     } catch {
@@ -51660,7 +51583,7 @@ Component that was made reactive: `,
     () => !!editor && !!file?.writable && !saving
   );
   document.addEventListener("keydown", (e) => {
-    if (e.isComposing || composing || $("recovery").open) return;
+    if (e.isComposing || composing || $("recovery").open || $("deleteNote").open) return;
     if (e.target instanceof Element && e.target.closest("textarea,input,select")) return;
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
       e.preventDefault();

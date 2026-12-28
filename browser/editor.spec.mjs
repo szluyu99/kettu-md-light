@@ -127,8 +127,15 @@ test('local comments survive reopen and never edit the article', async (t) => {
   await next.page.locator('.pin').click()
   assert.match(await next.page.locator('#messages').innerText(), /调整开头/)
   await next.page.locator('#comments').click()
-  await next.page.locator('#instructions').waitFor()
-  assert.match(await next.page.locator('#instructions').innerText(), /插入轻阅评论.*评论图标/)
+  await next.page.locator('#entries .note').waitFor()
+  assert.equal(
+    await next.page.locator('#handoff, #selectText, #exportText, #instructions').count(),
+    0,
+  )
+  assert.deepEqual(await next.page.locator('.threadFoot button').allTextContents(), [
+    '删除',
+    '解决',
+  ])
   await until(() => next.events.some(({ op }) => op === 'stage'))
   const result = await h.hook('slot.run', {
     slot: 'composer.action',
@@ -138,6 +145,100 @@ test('local comments survive reopen and never edit the article', async (t) => {
     locale: 'zh-CN',
   })
   assert.match(result.insert, /notes\/doc\.md[\s\S]*调整开头/)
+  assert.equal(h.files.text(at), source)
+})
+
+test('the drawer distinguishes resolving, canceling and permanently deleting a discussion', async (t) => {
+  const source = '周末骑行。\n'
+  const h = make(source)
+  const { page, line, events } = await open(h, { test: t, viewport: { width: 390, height: 660 } })
+  await line.click({ clickCount: 3 })
+  await page.locator('#annotate').click()
+  await page.locator('#body').fill('具体是哪一天？')
+  await page.locator('#add').click()
+  await page.locator('.pin').waitFor()
+  await page.locator('#body').fill('周日')
+  await page.locator('#add').click()
+  await page.locator('.message').nth(1).waitFor()
+  await page.locator('#comments').click()
+  const actions = page.locator('.threadFoot')
+  const dialog = page.locator('#deleteNote')
+  await actions.getByText('删除').click()
+  assert.equal(await dialog.locator('#deletePreview').innerText(), '具体是哪一天？')
+  assert.match(await dialog.innerText(), /所有回复/)
+  assert.equal(
+    await page.locator('#cancelDelete').evaluate((el) => el === document.activeElement),
+    true,
+  )
+  await page.keyboard.press('Escape')
+  await dialog.waitFor({ state: 'hidden' })
+  assert.ok(await page.locator('#drawer').isVisible())
+  await actions.getByText('删除').click()
+  await dialog.getByText('取消').click()
+  assert.equal(
+    events.some(({ op }) => op === 'remove'),
+    false,
+  )
+  await actions.getByText('解决').click()
+  await page.locator('.noNotes').waitFor()
+  assert.equal(await page.locator('#doneTab').innerText(), '已解决 1')
+  assert.equal(await page.locator('.pin').count(), 0)
+  await page.locator('#doneTab').click()
+  assert.match(await actions.innerText(), /1 条回复/)
+  await actions.getByText('重新打开').click()
+  await page.locator('.pin').waitFor()
+  await page.locator('#openTab').click()
+  await actions.getByText('解决').click()
+  await page.locator('.noNotes').waitFor()
+  await page.locator('#doneTab').click()
+  await actions.getByText('删除').click()
+  await dialog.getByText('确认删除').click()
+  await page.locator('.noNotes').waitFor()
+  assert.equal(await page.locator('#doneTab').innerText(), '已解决 0')
+  assert.equal(events.filter(({ op }) => op === 'remove').length, 1)
+  const next = await open(h, { test: t })
+  await next.page.locator('#comments').click()
+  assert.deepEqual(await next.page.locator('.filters button').allTextContents(), [
+    '未解决 0',
+    '已解决 0',
+  ])
+  assert.equal(h.files.text(at), source)
+})
+
+test('deleting one reply keeps the thread and a draft reply, deleting the thread clears its pin', async (t) => {
+  const source = 'A new paragraph.\n'
+  const h = make(source)
+  const { page, line } = await open(h, { test: t, lang: 'en', dark: true })
+  await line.click({ clickCount: 3 })
+  await page.locator('#annotate').click()
+  await page.locator('#body').fill('Check opening')
+  await page.locator('#add').click()
+  await page.locator('.pin').waitFor()
+  await page.locator('#body').fill('Drop this reply')
+  await page.locator('#add').click()
+  const messages = page.locator('.message')
+  await messages.nth(1).waitFor()
+  await page.locator('#body').fill('Keep this draft')
+  await page.getByRole('button', { name: 'Delete reply' }).click()
+  assert.match(await page.locator('#deleteNote').innerText(), /Only this reply/)
+  await page.locator('#confirmDelete').click()
+  await messages.nth(1).waitFor({ state: 'detached' })
+  assert.equal(await messages.locator('p').innerText(), 'Check opening')
+  assert.equal(await page.locator('#body').inputValue(), 'Keep this draft')
+  await page.getByRole('button', { name: 'Delete thread' }).click()
+  await page.locator('#cancelDelete').click()
+  assert.ok(await page.locator('#commentPop').isVisible())
+  await page.getByRole('button', { name: 'Delete thread' }).click()
+  await page.locator('#confirmDelete').click()
+  await page.locator('.pin').waitFor({ state: 'detached' })
+  assert.equal(await page.locator('#commentPop').isVisible(), false)
+  await line.click({ clickCount: 3 })
+  await page.locator('#annotate').click()
+  assert.equal(await page.locator('#body').inputValue(), '')
+  await page.locator('#body').fill('New feedback')
+  await page.locator('#add').click()
+  await page.locator('.pin').waitFor()
+  assert.deepEqual(await messages.locator('p').allTextContents(), ['New feedback'])
   assert.equal(h.files.text(at), source)
 })
 

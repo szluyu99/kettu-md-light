@@ -2,8 +2,6 @@ import type { Anchor, Note } from './protocol.js'
 type Target = Anchor & { uid?: string }
 type Pin = { el: HTMLButtonElement; note: Note; index: number; range: Range }
 type Open = (note: Note) => void
-type Move = (note: Note, anchor: Anchor) => void
-type Drag = { el: HTMLButtonElement; x: number; y: number; moved: boolean; target?: Element | null }
 import { $, button, t, toast } from './ui.js'
 
 const page = $('page')
@@ -18,8 +16,7 @@ const blockOf = (node?: Node) =>
 let pins: Pin[] = [],
   selected: { note: Target; range: Range | null } | null = null,
   frame: number,
-  timer: number,
-  dragging: Drag | null = null
+  timer: number
 
 // Build one text index for the page. Locate a repeated quote only if its context disambiguates it.
 function locator() {
@@ -64,7 +61,7 @@ function hidePeek() {
 }
 function preview(pin: Pin) {
   hidePeek()
-  if (dragging || !panel.hidden) return
+  if (!panel.hidden) return
   highlight(pin.range)
   timer = setTimeout(() => {
     if (!pin.el.isConnected) return
@@ -84,81 +81,17 @@ function preview(pin: Pin) {
     peek.style.top = Math.max(6, Math.min(innerHeight - peek.offsetHeight - 8, r.top - 5)) + 'px'
   }, 210)
 }
-function dropAnchor(el?: Element | null) {
-  const article = root()
-  if (!el || !article?.contains(el)) return null
-  const text = el.textContent ?? '',
-    quote = text.trim().slice(0, 1800)
-  if (!quote) return null
-  const until = document.createRange()
-  until.selectNodeContents(article)
-  until.setEndBefore(el)
-  const start = until.toString().length + text.indexOf(quote)
-  const full = article.textContent ?? ''
-  return {
-    quote,
-    before: full.slice(Math.max(0, start - 28), start),
-    after: full.slice(start + quote.length, start + quote.length + 28),
-  }
-}
-function bind(pin: Pin, open: Open, move: Move) {
-  const { el, note } = pin
+function bindPreview(pin: Pin) {
+  const { el } = pin
   el.onpointerenter = () => preview(pin)
   el.onpointerleave = hidePeek
   el.onfocus = () => {
     if (el.matches(':focus-visible')) preview(pin)
   }
   el.onblur = hidePeek
-  el.onpointerdown = (e) => {
-    if (e.button !== 0 || !e.isPrimary) return
-    hidePeek()
-    el.setPointerCapture(e.pointerId)
-    dragging = { el, x: e.clientX, y: e.clientY, moved: false }
-  }
-  el.onpointermove = (e) => {
-    if (dragging?.el !== el) return
-    const dx = e.clientX - dragging.x,
-      dy = e.clientY - dragging.y
-    if (!dragging.moved && Math.hypot(dx, dy) < 7) return
-    dragging.moved = true
-    el.style.transform = 'translate(' + dx + 'px,' + dy + 'px)'
-    el.classList.add('moving')
-    const block = blockOf(
-      document.elementsFromPoint(e.clientX, e.clientY).find((n) => root()?.contains(n)),
-    )
-    dragging.target = block
-    if (block) {
-      const r = document.createRange()
-      r.selectNodeContents(block)
-      highlight(r)
-    } else highlight(null)
-  }
-  const finish = (e: PointerEvent) => {
-    if (dragging?.el !== el) return
-    const { moved, target } = dragging
-    dragging = null
-    el.classList.remove('moving')
-    el.style.transform = ''
-    if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId)
-    highlight(selected?.range)
-    if (e.type !== 'pointerup') return
-    if (!moved) open(note)
-    else {
-      const anchor = dropAnchor(target)
-      if (anchor) move(note, anchor)
-      else toast(t('拖到一段正文可移动评论。', 'Drop on a paragraph to move the comment.'))
-    }
-  }
-  el.onpointerup = finish
-  el.onpointercancel = finish
-  el.onlostpointercapture = finish
-  el.onclick = (e) => {
-    if (!e.detail) open(note)
-  }
 }
-export function showPins(notes: Note[], open: Open, move: Move) {
+export function showPins(notes: Note[], open: Open) {
   hidePeek()
-  dragging = null
   const locate = locator()
   const ranges: Range[] = []
   pins = []
@@ -167,13 +100,13 @@ export function showPins(notes: Note[], open: Open, move: Move) {
     const range = locate(note)
     if (!range) return
     const index = i + 1
-    const el = button(String(index), () => {}, 'pin')
+    const el = button(String(index), () => open(note), 'pin')
     el.setAttribute('aria-label', t('评论 ', 'Comment ') + index + ' · ' + note.quote.slice(0, 40))
     el.setAttribute('aria-expanded', String(selected?.note.uid === note.uid))
     const pin = { el, note, index, range }
     pins.push(pin)
     ranges.push(range)
-    bind(pin, open, move)
+    bindPreview(pin)
   })
   layer.replaceChildren(...pins.map((p) => p.el))
   if (CSS.highlights) CSS.highlights.set('notes', new Highlight(...ranges))
@@ -226,8 +159,8 @@ export function positionThread(note: Target | null, reveal = true) {
   if (!selected.range)
     toast(
       t(
-        '原文已变化，可在评论列表中重新定位。',
-        'This text changed. Reattach it from the comments list.',
+        '未找到对应原文，评论仍保留在列表里。',
+        'The passage could not be located. Your comment is still in the list.',
       ),
     )
 }

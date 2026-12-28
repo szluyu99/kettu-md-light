@@ -9,6 +9,7 @@
   --on-green: white;
   --mint: color-mix(in srgb, var(--green) 10%, var(--paper));
   --gold: #925016;
+  --danger: #b12926;
   --highlight: #f8cf596b;
   --scale: var(--ui-scale, 1);
   font:
@@ -27,6 +28,7 @@
   --green: #80d4b9;
   --on-green: #102624;
   --gold: #eec178;
+  --danger: #ff9a94;
   --highlight: #d89d274d;
 }
 * {
@@ -398,17 +400,9 @@ textarea {
   margin-top: 0.55rem;
   justify-content: flex-end;
 }
-.row button:not(.accent),
-#handoff,
-#entries > p {
+.row button:not(.accent) {
   font-size: 0.89rem;
   color: var(--sub);
-}
-#handoff {
-  padding: 0.3rem 0;
-}
-#exportText {
-  margin-top: 0.6rem;
 }
 #popup,
 #toast {
@@ -540,6 +534,37 @@ dialog::backdrop {
 #forget {
   color: var(--gold);
 }
+#deleteNote {
+  width: min(23rem, 94vw);
+}
+#deleteNote h3 {
+  font-size: 1.08rem;
+}
+#deletePreview {
+  margin: 0.75rem 0;
+  padding-left: 0.7rem;
+  border-left: 2px solid var(--line);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+#deleteHint {
+  font-size: 0.91rem;
+  margin: 0.75rem 0 1.2rem;
+}
+#confirmDelete {
+  color: var(--paper);
+  background: var(--danger);
+  font-weight: 550;
+  padding-inline: 0.85rem;
+}
+#confirmDelete:hover {
+  filter: brightness(1.08);
+}
 @media (max-width: 710px) {
   #drawer {
     position: absolute;
@@ -589,8 +614,7 @@ dialog::backdrop {
   opacity: 1;
 }
 #tools button[aria-expanded='true'],
-#save,
-#selectText {
+#save {
   color: var(--green);
   background: var(--mint);
 }
@@ -760,7 +784,6 @@ dialog::backdrop {
   font-weight: 650;
   font-variant-numeric: tabular-nums;
   box-shadow: 0 2px 6px #0002;
-  touch-action: none;
   user-select: none;
 }
 .pin:hover,
@@ -768,11 +791,6 @@ dialog::backdrop {
   background: var(--ink);
   outline: 2px solid color-mix(in srgb, var(--ink) 22%, transparent);
   transform: scale(1.06);
-}
-.pin.moving {
-  cursor: grabbing;
-  opacity: 0.82;
-  z-index: 6;
 }
 ::highlight(notes) {
   text-decoration: underline solid color-mix(in srgb, var(--gold) 48%, transparent);
@@ -891,10 +909,6 @@ dialog::backdrop {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.message button[data-ok] {
-  color: #ce533c !important;
-  font-size: 0.85rem !important;
-}
 #form {
   display: flex;
   gap: 0.4rem;
@@ -1005,15 +1019,27 @@ dialog::backdrop {
 }
 .threadFoot {
   justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }
 .threadFoot button,
+.message .deleteAction,
 .replies,
 .noNotes {
   color: var(--sub);
   font-size: 0.86rem;
 }
-.threadFoot button {
+.threadFoot button,
+.message .deleteAction {
   padding: 0.26rem 0.44rem;
+}
+.threadFoot .resolveAction {
+  color: var(--green);
+  font-weight: 550;
+}
+.deleteAction:is(:hover, :focus-visible) {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 9%, var(--paper));
 }
 .replies {
   margin-right: auto;
