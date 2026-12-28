@@ -279,8 +279,8 @@ function renderNotes() {
     ' · ' +
     (canInsert
       ? t(
-          '在会话的「＋」菜单选择「插入轻阅评论」。',
-          'Use Insert Light Read comments in the composer’s + menu.',
+          '在输入框点「＋ → 插入轻阅评论」。已开启快捷按钮时，直接点评论图标。',
+          'Choose + → Insert Light Read comments in the composer, or click the comment icon if enabled.',
         )
       : t('可选中评论文本，复制到会话。', 'Copy the comments to your conversation.'))
   $('openTab').textContent = t('未解决', 'Open') + ' ' + count

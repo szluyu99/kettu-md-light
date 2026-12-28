@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
   "name": "kettu-md-light",
   "displayName": "轻阅",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "Edit Markdown in place and keep comments locally.",
   "extensions": {
     "sh.kettu": {
@@ -76,6 +76,20 @@
           "title": {
             "en": "Insert Light Read comments",
             "zh-CN": "插入轻阅评论"
+          }
+        },
+        {
+          "slot": "composer.action",
+          "id": "insert-notes-button",
+          "of": "insert-notes",
+          "icon": "comment",
+          "title": {
+            "en": "Insert Light Read comments in one click",
+            "zh-CN": "一键插入轻阅评论"
+          },
+          "description": {
+            "en": "Insert unresolved comments and their replies at the cursor. You decide when to send.",
+            "zh-CN": "把未解决的评论和回复插入光标处，由你确认后发送。"
           }
         }
       ]

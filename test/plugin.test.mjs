@@ -48,16 +48,16 @@ const setup = (content = initial) => {
     assert.equal(rec.frame, options.frame ?? 'f' + ticket)
     return rec.message
   }
-  const insert = (s = session) =>
+  const run = (entry, s) =>
     p.hook('slot.run', {
-      slot: 'menu.item',
-      in: 'composer',
-      id: 'insert-notes',
+      ...entry,
       session: s,
       text: '原有的输入',
       locale: 'zh-CN',
     })
-  return { p, at, send, insert }
+  const insert = (s = session) => run({ slot: 'menu.item', in: 'composer', id: 'insert-notes' }, s)
+  const shortcut = (s = session) => run({ slot: 'composer.action', id: 'insert-notes-button' }, s)
+  return { p, at, send, insert, shortcut }
 }
 test('file preview is not a write; missing or cut locations are read-only', async () => {
   const { p, at, send } = setup()
@@ -158,6 +158,38 @@ test('notes stay outside Markdown and are only inserted into the matching compos
   assert.equal(p.files.text(at), initial)
   assert.equal(p.requests.length, 0)
 })
+test('the optional button inserts the same pending threads as the menu or gives a notice', async () => {
+  const { p, send, insert, shortcut } = setup()
+  const empty = await shortcut()
+  assert.deepEqual(Object.keys(empty), ['notice'])
+  assert.match(empty.notice, /待处理批注/)
+  const { uid } = (await send('note', { note })).notes[0]
+  await send('reply', { uid, text: '写成周末骑行队' })
+  const done = (await send('note', { note: { ...note, body: '已确认时间' } })).notes[1]
+  await send('resolve', { uid: done.uid, done: true })
+  const result = await shortcut()
+  assert.deepEqual(Object.keys(result), ['insert'])
+  assert.equal(result.insert, (await insert()).insert)
+  assert.match(result.insert, /draft\.md/)
+  assert.match(result.insert, /把队名写具体一些\n   回复 写成周末骑行队/)
+  assert.doesNotMatch(result.insert, /已确认时间|原有的输入/)
+  for (const other of [{ id: 'sessionB', projectKey: 'B' }, { id: 'sessionC' }])
+    assert.equal((await shortcut({ ...session, ...other })).notice, empty.notice)
+  await send('resolve', { uid, done: true })
+  assert.equal((await shortcut()).notice, empty.notice)
+  assert.equal(p.requests.length, 0)
+})
+test('only the declared button and composer menu entry can insert notes', async () => {
+  const { p, send } = setup()
+  await send('note', { note })
+  for (const entry of [
+    { slot: 'composer.action', id: 'insert-notes' },
+    { slot: 'menu.item', in: 'composer', id: 'insert-notes-button' },
+    { slot: 'menu.item', in: 'message', id: 'insert-notes' },
+    { slot: 'message.action', id: 'insert-notes-button' },
+  ])
+    assert.equal(await p.hook('slot.run', { ...entry, session, locale: 'zh-CN' }), undefined)
+})
 test('reject unsafe image paths, scripts and remote resources', async () => {
   const { send, p } = setup()
   assert.equal((await send('picture', { src: './img.png?x#y' })).url, 'data:image/png;base64,AAEC')
@@ -238,19 +270,23 @@ test('a competing edit leaves the original file and local changes recoverable', 
   assert.equal((await send('restore', { rev })).text, '我的改动')
 })
 
-test('file quotes are capability gated with no new permission, pending quote or composer action', () => {
+test('the composer shortcut is opt-in and points to the existing menu with no new permissions', () => {
   const manifest = JSON.parse(readFileSync(path.join(base, 'plugin.json'), 'utf8')).extensions[
     'sh.kettu'
   ]
   assert.deepEqual(manifest.permissions, ['files.read', 'files.write', 'sessions.summary'])
   assert.deepEqual(manifest.events ?? [], [])
   assert.deepEqual(
-    manifest.slots.map((s) => [s.slot, s.id]),
+    manifest.slots.map((s) => [s.slot, s.id, s.of]),
     [
-      ['file.preview', 'md'],
-      ['menu.item', 'insert-notes'],
+      ['file.preview', 'md', undefined],
+      ['menu.item', 'insert-notes', undefined],
+      ['composer.action', 'insert-notes-button', 'insert-notes'],
     ],
   )
+  assert.deepEqual(manifest.slots.find((s) => s.id === 'insert-notes').when.in, ['composer'])
+})
+test('file quotes remain capability gated without a pending quote', () => {
   const html = readFileSync(path.join(base, 'sh.kettu/ui/index.html'), 'utf8')
   assert.doesNotMatch(html, /askPassage|quoteBox|askIcon/)
   assert.match(html, /id="quoteSelection" hidden/)
@@ -369,7 +405,7 @@ test('pasting writes only a generated sibling PNG and rejects stale or oversize 
 })
 
 test('an explicit session choice takes precedence over newer project-level comments', async () => {
-  const { send, insert, at, p } = setup()
+  const { send, insert, shortcut, at, p } = setup()
   await send('note', { note })
   p.clock.now += 500
   await send(
@@ -378,9 +414,12 @@ test('an explicit session choice takes precedence over newer project-level comme
     { ...at, path: 'other.md' },
     { context: { project: { projectKey: 'A' } } },
   )
-  assert.match((await insert()).insert, /draft\.md/)
-  assert.doesNotMatch((await insert()).insert, /other\.md/)
-  assert.match((await insert({ ...session, id: 'other-session' })).insert, /other\.md/)
+  for (const action of [insert, shortcut]) {
+    const { insert: text } = await action()
+    assert.match(text, /draft\.md/)
+    assert.doesNotMatch(text, /other\.md/)
+    assert.match((await action({ ...session, id: 'other-session' })).insert, /other\.md/)
+  }
 })
 
 test('an external write leaves a usable draft revision with the failed commit', async () => {

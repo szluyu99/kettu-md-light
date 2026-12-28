@@ -1,5 +1,9 @@
 # Light Read changes
 
+## 0.7.1
+
+- Add an optional comment button to the composer. Enable it under **Where it shows up** in Light Read’s Marketplace details. The existing **+** menu remains available. Both insert unresolved comments and replies without sending or requiring additional permissions.
+
 ## 0.7.0
 
 - Keep changes typed after an external write. Preserve separate recovery copies for concurrent windows.

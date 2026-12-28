@@ -17,7 +17,8 @@ Supports `.md`, `.markdown`, `.mdown` and `.mkd` on Kettu Desktop 0.1.109 and la
 ## Review and edit
 
 - Select text to apply formatting or add a comment. Enter submits a comment and Shift+Enter adds a line. Use a margin marker to reply, edit, resolve or reattach a discussion.
-- Open **Notes**, then choose **Insert Light Read comments** from the composer’s **+** menu. Check the file name and text before sending. The plugin cannot send messages. An explicit session target takes precedence over a project fallback.
+- After adding a comment or opening **Notes**, choose **Insert Light Read comments** from the composer’s **+** menu. Light Read inserts unresolved comments and their replies at the cursor. Check the file name and text before sending. The plugin cannot send messages. An explicit session target takes precedence over a project fallback.
+- To use the optional comment button, go to **Marketplace → Installed → Plugins → Light Read → Where it shows up** and turn on **Insert Light Read comments in one click**. The button is off by default. The **+** menu remains available.
 - Type `/` in a paragraph or heading to insert a heading, list, table, quote or code block. Use **Contents** to move between headings. Follow relative Markdown links in a read-only panel.
 - Paste one PNG, JPEG, GIF or WebP. The editor creates a static PNG under the document’s sibling `assets/` directory immediately. Undo removes the reference and leaves the image on disk.
 - While idle and visible, the reader checks for changes every five seconds. It restores the reading position and briefly highlights added or changed blocks. Tracking covers up to 2,048 blocks.

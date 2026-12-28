@@ -1,4 +1,4 @@
-import { at, make, open, browser, draft } from './harness.mjs'
+import { at, make, open, browser, draft, session } from './harness.mjs'
 import test, { after } from 'node:test'
 import assert from 'node:assert/strict'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -126,6 +126,18 @@ test('local comments survive reopen and never edit the article', async (t) => {
   const next = await open(h, { test: t })
   await next.page.locator('.pin').click()
   assert.match(await next.page.locator('#messages').innerText(), /调整开头/)
+  await next.page.locator('#comments').click()
+  await next.page.locator('#instructions').waitFor()
+  assert.match(await next.page.locator('#instructions').innerText(), /插入轻阅评论.*评论图标/)
+  await until(() => next.events.some(({ op }) => op === 'stage'))
+  const result = await h.hook('slot.run', {
+    slot: 'composer.action',
+    id: 'insert-notes-button',
+    session,
+    text: '请检查',
+    locale: 'zh-CN',
+  })
+  assert.match(result.insert, /notes\/doc\.md[\s\S]*调整开头/)
   assert.equal(h.files.text(at), source)
 })
 

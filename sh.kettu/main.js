@@ -468,7 +468,9 @@ kettu.on('ui.message', async (req) => {
 })
 
 kettu.on('slot.run', async (req) => {
-  if (req.slot !== 'menu.item' || req.in !== 'composer' || req.id !== 'insert-notes') return
+  const menu = req.slot === 'menu.item' && req.in === 'composer' && req.id === 'insert-notes'
+  const button = req.slot === 'composer.action' && req.id === 'insert-notes-button'
+  if (!menu && !button) return
   await queue
   // A file opened outside the context of a session has only a project. Never
   // use the latest note across all projects as a fallback.
