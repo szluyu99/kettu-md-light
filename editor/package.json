@@ -1,0 +1,15 @@
+{
+  "name": "light-read-client",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "@milkdown/crepe": "7.27.0",
+    "@milkdown/kit": "7.27.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

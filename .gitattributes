@@ -1,0 +1,5 @@
+* text=auto eol=lf
+*.png binary
+sh.kettu/ui/reader.js linguist-generated=true
+THIRD-PARTY-NOTICES.txt linguist-generated=true
+vendor/** linguist-vendored=true

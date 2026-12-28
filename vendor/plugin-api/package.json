@@ -1,0 +1,20 @@
+{
+  "name": "@kettuai/plugin-api",
+  "version": "1.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts"
+    },
+    "./testing": {
+      "types": "./testing.d.ts",
+      "import": "./testing.mjs"
+    },
+    "./capabilities.json": "./capabilities.json",
+    "./kettu-tools.json": "./kettu-tools.json",
+    "./package.json": "./package.json"
+  }
+}

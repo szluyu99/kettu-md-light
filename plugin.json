@@ -1,0 +1,86 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "kettu-md-light",
+  "displayName": "轻阅",
+  "version": "0.7.0",
+  "description": "Edit Markdown in place and keep comments locally.",
+  "extensions": {
+    "sh.kettu": {
+      "format": 1,
+      "api": 1,
+      "kettu": ">=0.1.109",
+      "title": {
+        "en": "Light Read",
+        "zh-CN": "轻阅"
+      },
+      "description": {
+        "en": "Edit Markdown in place and keep comments locally.",
+        "zh-CN": "直接编辑 Markdown 文件，批注保存在本机。"
+      },
+      "script": "./sh.kettu/main.js",
+      "permissions": [
+        "files.read",
+        "files.write",
+        "sessions.summary"
+      ],
+      "views": [
+        {
+          "id": "reader",
+          "title": {
+            "en": "Light Read",
+            "zh-CN": "轻阅"
+          },
+          "kind": "custom",
+          "entry": "./sh.kettu/ui/index.html",
+          "fallback": "plain",
+          "icon": "file"
+        },
+        {
+          "id": "plain",
+          "title": {
+            "en": "Read Markdown",
+            "zh-CN": "文稿预览"
+          },
+          "kind": "detail",
+          "icon": "file"
+        }
+      ],
+      "slots": [
+        {
+          "slot": "file.preview",
+          "id": "md",
+          "title": {
+            "en": "Light Read",
+            "zh-CN": "轻阅"
+          },
+          "view": "reader",
+          "icon": "file",
+          "when": {
+            "extensions": [
+              "md",
+              "markdown",
+              "mdown",
+              "mkd"
+            ]
+          }
+        },
+        {
+          "slot": "menu.item",
+          "id": "insert-notes",
+          "when": {
+            "in": [
+              "composer"
+            ]
+          },
+          "icon": "comment",
+          "title": {
+            "en": "Insert Light Read comments",
+            "zh-CN": "插入轻阅评论"
+          }
+        }
+      ]
+    }
+  },
+  "license": "MIT",
+  "repository": "https://github.com/szluyu99/kettu-md-light"
+}

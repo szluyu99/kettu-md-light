@@ -1,0 +1,35 @@
+name: Verify Light Read
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            editor/package-lock.json
+      - name: Install pinned development dependencies
+        run: |
+          npm ci --ignore-scripts
+          npm ci --prefix editor --ignore-scripts
+      - name: Check types, format and host behavior
+        run: |
+          npm run format:check
+          npm run check
+          npm test
+      - name: Rebuild and check the shipped runtime
+        run: |
+          npm run build
+          git diff --exit-code -- sh.kettu/ui/reader.js THIRD-PARTY-NOTICES.txt
+          npm run package
+      - name: Test the actual distribution in Chrome
+        run: LIGHT_READ_PACKAGE=dist/light-read npm run test:browser

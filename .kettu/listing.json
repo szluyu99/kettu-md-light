@@ -1,0 +1,13 @@
+{
+  "language": "en",
+  "name": "Light Read",
+  "description": "Edit Markdown in place and keep comments locally.",
+  "tags": ["markdown", "editor", "review"],
+  "screenshots": [".kettu/screenshots/reading.png", ".kettu/screenshots/comments.png"],
+  "locales": {
+    "zh-CN": {
+      "name": "轻阅",
+      "description": "直接编辑 Markdown 文件，批注保存在本机。"
+    }
+  }
+}

@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>轻阅</title>
+  <link rel="stylesheet" href="reader.css">
+</head>
+<body>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute">
+  <defs>
+    <symbol id="saveIcon" viewBox="0 0 24 24"><path d="M4 4h12l4 4v12H4Z M8 4v6h8V4 M8 20v-6h8v6"/></symbol>
+    <symbol id="commentIcon" viewBox="0 0 24 24"><path d="M6 18H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-7l-5 3v-3ZM8 9h8m-8 4h5"/></symbol>
+    <symbol id="closeIcon" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="listIcon" viewBox="0 0 24 24"><path d="M4 6h2m4 0h10M4 12h2m4 0h10M4 18h2m4 0h7"/></symbol>
+    <symbol id="boldIcon" viewBox="0 0 24 24"><path d="M6 3h7a4.5 4.5 0 0 1 0 9H6zm0 9h8a4.5 4.5 0 0 1 0 9H6z"/></symbol>
+    <symbol id="italicIcon" viewBox="0 0 24 24"><path d="M11 4h9M4 20h9M15.5 4l-7 16"/></symbol>
+    <symbol id="strikeIcon" viewBox="0 0 24 24"><path d="M18 7c-.9-5.1-11-4.5-11 .2 0 1.6.9 2.5 2.4 3.2M4 12h16m-6.1 1c2.5.8 3.6 1.9 3.6 3.6 0 5-10.6 5.1-11.7-.1"/></symbol>
+    <symbol id="codeIcon" viewBox="0 0 24 24"><path d="M9 4C3 4 8 12 3 12c5 0 0 8 6 8m6-16c6 0 1 8 6 8-5 0 0 8-6 8"/></symbol>
+    <symbol id="linkIcon" viewBox="0 0 24 24"><path d="m9 14 6-6m-7 3-2 2a4.5 4.5 0 1 0 6.4 6.4l3.4-3.4a4.5 4.5 0 0 0 0-6.4M16 13l2-2a4.5 4.5 0 1 0-6.4-6.4L8.2 8a4.5 4.5 0 0 0 0 6.4"/></symbol>
+  </defs>
+</svg>
+<div id="tools" hidden>
+  <button id="copies" data-i="copies" hidden></button>
+  <button id="save" hidden><svg><use href="#saveIcon"/></svg></button>
+  <button id="outline" hidden aria-controls="toc" aria-expanded="false"><svg><use href="#listIcon"/></svg><span data-i="contents"></span></button>
+  <button id="comments" aria-expanded="false"><svg><use href="#commentIcon"/></svg><b id="count" hidden></b></button>
+</div>
+<span id="state" role="status" aria-live="polite"></span>
+<div id="notice" hidden role="status"><span></span><div id="actions"></div></div>
+<div id="loading" role="status">…</div>
+<div id="split">
+  <main id="page" hidden>
+    <details id="meta" hidden><summary data-i="meta"></summary><pre></pre></details>
+    <article id="article"></article>
+    <pre id="plain" hidden></pre>
+    <div id="pins"></div>
+    <section id="commentPop" role="dialog" aria-labelledby="quote" hidden>
+      <header><svg><use href="#commentIcon"/></svg><b id="threadNumber"></b><span id="quote"></span><div id="threadActions"></div></header>
+      <div id="messages"></div>
+      <div id="form" hidden>
+        <textarea id="body" rows="2" maxlength="2000"></textarea>
+        <div class="row"><button id="cancel" type="button" data-i="cancel"></button><button id="add" type="button" class="accent"></button></div>
+      </div>
+    </section>
+  </main>
+  <aside id="drawer" hidden aria-labelledby="drawerTitle">
+    <div class="head"><strong id="drawerTitle"></strong><button id="close"><svg><use href="#closeIcon"/></svg></button></div>
+    <nav id="toc" hidden></nav>
+    <div id="notebook">
+      <div class="filters"><button id="openTab"></button><button id="doneTab"></button></div>
+      <div id="entries"></div>
+      <div id="handoff" hidden><p id="instructions"></p><button id="selectText" data-i="copy"></button>
+        <textarea id="exportText" rows="6" readonly hidden></textarea>
+      </div>
+    </div>
+  </aside>
+</div>
+<dialog id="linked" aria-labelledby="linkedPath">
+  <header><strong id="linkedPath"></strong><button id="linkedClose"><svg><use href="#closeIcon"/></svg></button></header>
+  <article id="linkedArticle"></article>
+</dialog>
+<div id="pinPeek" role="tooltip" hidden></div>
+<div id="popup" hidden>
+  <div id="selectionTools" role="toolbar">
+    <button data-mark="strong" aria-pressed="false"><svg><use href="#boldIcon"/></svg></button>
+    <button data-mark="emphasis" aria-pressed="false"><svg><use href="#italicIcon"/></svg></button>
+    <button data-mark="strike_through" aria-pressed="false"><svg><use href="#strikeIcon"/></svg></button>
+    <button data-mark="inlineCode" aria-pressed="false"><svg><use href="#codeIcon"/></svg></button>
+    <button data-mark="link" aria-pressed="false"><svg><use href="#linkIcon"/></svg></button>
+    <span id="divider"></span>
+    <button id="annotate"><svg><use href="#commentIcon"/></svg><span data-i="annotate"></span></button>
+    <button id="quoteSelection" hidden><svg viewBox="0 0 24 24"><path d="m10 4 2.2 6.6L19 13l-6.8 2.3L10 22l-2.3-6.7L1 13l6.7-2.4L10 4ZM19 1v6m-3-3h6"/></svg><span data-i="quoteSelection"></span></button>
+  </div>
+  <form id="linkForm" hidden>
+    <input id="address" type="text" inputmode="url" autocomplete="off" spellcheck="false" maxlength="2048" placeholder="https://…">
+    <button type="submit" id="applyLink" data-i="applyLink"></button>
+    <button type="button" id="removeLink" data-i="removeLink"></button>
+    <button type="button" id="cancelLink"><svg><use href="#closeIcon"/></svg></button>
+  </form>
+</div>
+<dialog id="recovery"><h3 id="recoverTitle" data-i="recoverTitle"></h3><p id="recoverHelp" data-i="recoverHelp"></p><select id="copySelect" hidden></select><textarea id="draftText" rows="10" readonly></textarea><div class="row"><button id="back" data-i="back"></button><button id="forget" data-i="forget"></button></div></dialog>
+<div id="toast" role="status" hidden></div>
+<script src="reader.js"></script>
+</body></html>

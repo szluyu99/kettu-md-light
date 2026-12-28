@@ -1,0 +1,27 @@
+{
+  "name": "kettu-md-light",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "npm --prefix editor run build",
+    "check": "tsc -p jsconfig.json && tsc -p editor/tsconfig.json",
+    "test": "node --test",
+    "test:browser": "node --test browser/*.spec.mjs",
+    "preview": "node tools/preview.mjs",
+    "package": "node tools/package.mjs",
+    "format:check": "prettier --check \"editor/*.{ts,mjs}\" \"browser/*.mjs\" \"test/*.mjs\" \"tools/*.mjs\" sh.kettu/main.js sh.kettu/ui/reader.css",
+    "screenshots": "node tools/screenshots.mjs"
+  },
+  "devDependencies": {
+    "@kettuai/plugin-api": "file:vendor/plugin-api",
+    "playwright-core": "1.66.1",
+    "prettier": "3.9.10",
+    "typescript": "6.0.3"
+  },
+  "version": "0.7.0",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.14"
+  },
+  "repository": "github:szluyu99/kettu-md-light"
+}
